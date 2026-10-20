@@ -10,7 +10,8 @@
     "media": "node --no-warnings scripts/gen-placeholders.mjs",
     "cdn": "node --no-warnings scripts/upload-cdn.mjs",
     "seed": "node --env-file=.env.local scripts/seed-work.mjs",
-    "pages": "node --env-file=.env.local scripts/gen-pages.mjs"
+    "pages": "node --env-file=.env.local scripts/gen-pages.mjs",
+    "pdf": "node scripts/pdf/capture.mjs && node scripts/pdf/builddoc.mjs && node scripts/pdf/print.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",

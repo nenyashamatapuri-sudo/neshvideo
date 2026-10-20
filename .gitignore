@@ -46,3 +46,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# portfolio pdf — the captures, the intermediate document and Chrome's throwaway
+# profiles are all generated. The finished PDF in brand/ is committed.
+scripts/pdf/shots/
+scripts/pdf/shots-print/
+scripts/pdf/doc.html
+scripts/pdf/profile-*/
