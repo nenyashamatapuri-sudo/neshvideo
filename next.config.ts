@@ -64,6 +64,8 @@ const nextConfig: NextConfig = {
         : []),
       // Vimeo's poster frames, fetched by the seeder for video-only pieces.
       { protocol: "https" as const, hostname: "i.vimeocdn.com" },
+      // Poster frames of the videos Nesh Video hosts itself.
+      { protocol: "https" as const, hostname: "gallery.neshvideo.com", pathname: "/api/films/**" },
     ],
   },
 };

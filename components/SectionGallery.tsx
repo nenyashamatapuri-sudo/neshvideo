@@ -5,11 +5,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { RHYTHM } from "@/lib/rhythm";
-import { vimeoId, type PortfolioPiece } from "@/lib/supabase";
+import { filmSource, posterOf, type FilmSource, type PortfolioPiece } from "@/lib/supabase";
+import FilmPlayer from "./FilmPlayer";
 
 /** One thing the viewer can look at: the film, or one of the stills. */
 type Slide =
-  | { kind: "film"; id: string; poster: string | null }
+  | { kind: "film"; film: FilmSource; poster: string | null }
   | { kind: "still"; url: string; caption?: string };
 
 /**
@@ -18,7 +19,7 @@ type Slide =
  * viewer has one set of controls rather than two different behaviours.
  */
 function slidesFor(piece: PortfolioPiece): Slide[] {
-  const film = vimeoId(piece.vimeo_url);
+  const film = filmSource(piece.vimeo_url);
   const stills = piece.images.length
     ? piece.images
     : piece.image_url && !film
@@ -27,7 +28,7 @@ function slidesFor(piece: PortfolioPiece): Slide[] {
 
   return [
     ...(film
-      ? ([{ kind: "film", id: film, poster: piece.image_url }] as Slide[])
+      ? ([{ kind: "film", film, poster: posterOf(piece) }] as Slide[])
       : []),
     ...stills.map((s): Slide => ({
       kind: "still",
@@ -199,9 +200,9 @@ export default function SectionGallery({
 
           const frame = (
             <span className="shot__frame">
-              {p.image_url ? (
+              {posterOf(p) ? (
                 <Image
-                  src={p.image_url}
+                  src={posterOf(p)!}
                   alt=""
                   fill
                   sizes="(max-width: 560px) 50vw, (max-width: 900px) 33vw, 25vw"
@@ -210,7 +211,7 @@ export default function SectionGallery({
               ) : (
                 <span className="shot__blank" aria-hidden="true" />
               )}
-              {vimeoId(p.vimeo_url) && (
+              {filmSource(p.vimeo_url) && (
                 <span className="shot__play" aria-hidden="true" />
               )}
               {p.images.length > 1 && (
@@ -338,13 +339,7 @@ export default function SectionGallery({
             >
               {current?.kind === "film" ? (
                 playing ? (
-                  <iframe
-                    className="viewer__player"
-                    src={`https://player.vimeo.com/video/${current.id}?autoplay=1&title=0&byline=0&portrait=0`}
-                    title={piece.title}
-                    allow="autoplay; fullscreen; picture-in-picture"
-                    allowFullScreen
-                  />
+                  <FilmPlayer film={current.film} title={piece.title} className="viewer__player" />
                 ) : (
                   <button
                     type="button"

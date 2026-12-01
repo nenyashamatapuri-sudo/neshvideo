@@ -10,7 +10,7 @@ import SectionGallery from "@/components/SectionGallery";
 /** Revalidate every 60 seconds to pick up new portfolio pieces */
 export const revalidate = 60;
 
-/** Every section is known at build time, so all four pages are static. */
+/** Every section is known at build time, so all six pages are static. */
 export function generateStaticParams() {
   return SECTIONS.map((s) => ({ slug: s.slug }));
 }

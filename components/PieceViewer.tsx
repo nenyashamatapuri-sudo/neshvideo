@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { vimeoId, type PortfolioPiece } from "@/lib/supabase";
+import { filmSource, posterOf, type PortfolioPiece } from "@/lib/supabase";
+import FilmPlayer from "./FilmPlayer";
 
 /**
  * The work itself.
@@ -15,7 +16,8 @@ import { vimeoId, type PortfolioPiece } from "@/lib/supabase";
  * lightbox you can walk with the arrow keys.
  */
 export default function PieceViewer({ piece }: { piece: PortfolioPiece }) {
-  const id = vimeoId(piece.vimeo_url);
+  const film = filmSource(piece.vimeo_url);
+  const poster = posterOf(piece);
   const [playing, setPlaying] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
 
@@ -59,16 +61,10 @@ export default function PieceViewer({ piece }: { piece: PortfolioPiece }) {
 
   return (
     <>
-      {id && (
+      {film && (
         <section className="piece__film">
           {playing ? (
-            <iframe
-              className="piece__player"
-              src={`https://player.vimeo.com/video/${id}?autoplay=1&title=0&byline=0&portrait=0`}
-              title={piece.title}
-              allow="autoplay; fullscreen; picture-in-picture"
-              allowFullScreen
-            />
+            <FilmPlayer film={film} title={piece.title} className="piece__player" />
           ) : (
             <button
               type="button"
@@ -76,9 +72,9 @@ export default function PieceViewer({ piece }: { piece: PortfolioPiece }) {
               onClick={() => setPlaying(true)}
               aria-label={`Play ${piece.title}`}
             >
-              {piece.image_url && (
+              {poster && (
                 <Image
-                  src={piece.image_url}
+                  src={poster}
                   alt=""
                   fill
                   sizes="(max-width: 900px) 100vw, 1100px"
@@ -92,7 +88,7 @@ export default function PieceViewer({ piece }: { piece: PortfolioPiece }) {
         </section>
       )}
 
-      {stills.length > 0 && !(id && stills.length === 1) && (
+      {stills.length > 0 && !(film && stills.length === 1) && (
         <ul className="piece__plates">
           {stills.map((still, i) => (
             <li className="piece__plate" key={still.url}>
@@ -109,7 +105,7 @@ export default function PieceViewer({ piece }: { piece: PortfolioPiece }) {
                   height={1200}
                   sizes="(max-width: 900px) 100vw, 1100px"
                   style={{ width: "100%", height: "auto" }}
-                  priority={i === 0 && !id}
+                  priority={i === 0 && !film}
                 />
               </button>
               {still.caption && (

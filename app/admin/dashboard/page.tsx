@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CATEGORIES,
+  filmSource,
+  NESH_FILMS,
   type GalleryImage,
   type PortfolioCategory,
   type PortfolioPiece,
@@ -22,6 +24,8 @@ const EMPTY = {
   coming_soon: false,
   sort_order: 0,
 };
+
+const FILM_LABELS: Record<string, string> = { music: 'Music video', corporate: 'Corporate', events: 'Events & PR', other: 'Website' };
 
 const C = {
   ink: '#0c0a0a',
@@ -77,6 +81,13 @@ export default function AdminDashboard() {
   const [tab, setTab] = useState<PortfolioCategory>('directing');
   const [form, setForm] = useState(EMPTY);
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
+  // Videos hosted by Nesh Video, offered in place of pasting a Vimeo link.
+  const [library, setLibrary] = useState<{ slug: string; title: string; artist: string; category: string }[]>([]);
+  useEffect(() => {
+    fetch(`${NESH_FILMS}/api/films?all`)
+      .then((r) => r.json())
+      .then((d) => setLibrary(Array.isArray(d.films) ? d.films : []), () => {});
+  }, []);
 
   /** Reads the catalogue. Deliberately free of state, so both the mount effect
    *  and the after-save refresh can use it without ordering surprises. */
@@ -357,11 +368,20 @@ export default function AdminDashboard() {
               </div>
 
               <div style={{ marginBottom: '1.25rem' }}>
-                <label style={label}>Vimeo URL — film only</label>
-                <input style={field} value={form.vimeo_url} placeholder="https://vimeo.com/886076080"
+                <label style={label}>Film — from your Nesh Video library, or a Vimeo link</label>
+                <select style={{ ...field, marginBottom: '0.5rem' }}
+                  value={filmSource(form.vimeo_url)?.kind === 'nesh' ? (filmSource(form.vimeo_url) as { slug: string }).slug : ''}
+                  onChange={(e) => setForm({ ...form, vimeo_url: e.target.value ? `${NESH_FILMS}/films/${e.target.value}` : '' })}>
+                  <option value="">{library.length ? 'Choose a video you have uploaded…' : 'No hosted videos yet'}</option>
+                  {library.map((f) => (
+                    <option key={f.slug} value={f.slug}>{[f.artist, f.title].filter(Boolean).join(' — ')} · {FILM_LABELS[f.category] ?? 'Video'}</option>
+                  ))}
+                </select>
+                <input style={field} value={form.vimeo_url} placeholder="…or paste a link: gallery.neshvideo.com/films/… or vimeo.com/…"
                   onChange={(e) => setForm({ ...form, vimeo_url: e.target.value })} />
                 <p style={{ color: C.dim, fontSize: 12, margin: '0.5rem 0 0' }}>
-                  Video files are far too large for the image bucket. Upload to Vimeo and paste the link here.
+                  Upload videos in the studio at gallery.neshvideo.com/studio, under Videos, and publish them. They appear in this list.
+                  With no thumbnail below, the video&apos;s poster frame is used as the tile.
                 </p>
               </div>
 

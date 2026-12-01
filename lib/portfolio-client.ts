@@ -1,18 +1,14 @@
 'use server';
 
 import {
+  CATEGORIES as SECTIONS,
   supabase,
   type GalleryImage,
   type PortfolioCategory,
   type PortfolioPiece,
 } from '@/lib/supabase';
 
-const CATEGORIES: PortfolioCategory[] = [
-  'directing',
-  'photography',
-  'videography',
-  'production',
-];
+const CATEGORIES: PortfolioCategory[] = SECTIONS.map((c) => c.value);
 
 function isCategory(slug: string): slug is PortfolioCategory {
   return (CATEGORIES as string[]).includes(slug);

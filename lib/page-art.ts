@@ -17,6 +17,7 @@
  */
 
 import type { PortfolioPiece } from "./supabase";
+import { posterOf } from "./film";
 import { CHAPTERS, PAPER, SHEETS, type Face, type LayoutKind } from "./spreads";
 
 /** Matches the sheet geometry: PAGE_W 1 by PAGE_H 1.414. */
@@ -596,6 +597,10 @@ const PLAN: Record<string, { slug: string; take: number; skip: number }> = {
   "photography-contact": { slug: "photography", take: 12, skip: 1 },
   "videography-hero": { slug: "videography", take: 1, skip: 0 },
   "videography-grid": { slug: "videography", take: 6, skip: 1 },
+  "corporate-hero": { slug: "corporate", take: 1, skip: 0 },
+  "corporate-grid": { slug: "corporate", take: 6, skip: 1 },
+  "events-hero": { slug: "events", take: 1, skip: 0 },
+  "events-grid": { slug: "events", take: 6, skip: 1 },
   "production-hero": { slug: "production", take: 1, skip: 0 },
   "production-grid": { slug: "production", take: 6, skip: 1 },
   colophon: { slug: "*", take: 12, skip: 0 },
@@ -608,10 +613,10 @@ const PLAN: Record<string, { slug: string; take: number; skip: number }> = {
  */
 function poolFor(pieces: PortfolioPiece[], slug: string): string[] {
   const rows = pieces.filter(
-    (p) => !p.coming_soon && p.image_url && (slug === "*" || p.category === slug)
+    (p) => !p.coming_soon && posterOf(p) && (slug === "*" || p.category === slug)
   );
 
-  const out = rows.map((p) => p.image_url as string);
+  const out = rows.map((p) => posterOf(p) as string);
   const galleries = rows.map((p) => p.images.map((i) => i.url).filter(Boolean));
   const deepest = Math.max(0, ...galleries.map((g) => g.length));
 

@@ -2848,3 +2848,12 @@ stroke='%23e9a733' stroke-width='2.4' stroke-linecap='square'/></svg>");
     transition: opacity 160ms linear;
   }
 }
+
+/* A film Nesh Video hosts plays in the browser's own player, letterboxed. */
+.viewer__player--file,
+.piece__player--file {
+  display: block;
+  height: auto;
+  background: #000;
+  object-fit: contain;
+}

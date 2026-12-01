@@ -28,7 +28,7 @@ const body = Inter({
 export const metadata: Metadata = {
   title: "Nesh — Director, Photographer, Videographer",
   description:
-    "Amsterdam-based director, photographer and videographer. Selected directing, photography, videography and production work.",
+    "Amsterdam-based director, photographer and videographer. Selected directing, photography, videography, corporate, events & PR and production work.",
   openGraph: {
     title: "Nesh — Director, Photographer, Videographer",
     description:

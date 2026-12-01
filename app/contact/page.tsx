@@ -36,7 +36,7 @@ export default function ContactPage() {
           <span>to shoot?</span>
         </h1>
         <p className="contact__lede">
-          Direction, camera, stills and production — commercial, music and documentary.
+          Direction, camera, stills and production — commercial, corporate, events, music and documentary.
           Tell me what it is and when it shoots.
         </p>
       </section>

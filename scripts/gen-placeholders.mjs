@@ -1313,6 +1313,8 @@ const ROLES = {
   directing: "DIRECTED BY",
   photography: "PHOTOGRAPHED BY",
   videography: "SHOT BY",
+  corporate: "FILMED BY",
+  events: "COVERED BY",
   production: "PRODUCTION BY",
 };
 

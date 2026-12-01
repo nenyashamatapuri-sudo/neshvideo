@@ -158,11 +158,19 @@ export const SHEETS: Sheet[] = [
   },
   {
     front: { id: "videography-grid", seed: 4041, tone: SOFT, scene: "arch", layout: { kind: "grid" } },
-    back: { id: "production-hero", seed: 4042, tone: WARM, scene: "arch", layout: { kind: "poster", ground: "red" } },
+    back: { id: "corporate-hero", seed: 4042, tone: SOFT, scene: "arch", layout: { kind: "hero", ground: "red" } },
   },
   {
-    front: { id: "production-grid", seed: 5051, tone: SOFT, scene: "detail", layout: { kind: "grid" } },
-    back: { id: "colophon", seed: 5052, tone: PLATE, scene: "land", layout: { kind: "contact" } },
+    front: { id: "corporate-grid", seed: 5051, tone: PLATE, scene: "figure", layout: { kind: "grid" } },
+    back: { id: "events-hero", seed: 5052, tone: WARM, scene: "figure", layout: { kind: "poster", ground: "red" } },
+  },
+  {
+    front: { id: "events-grid", seed: 6061, tone: SOFT, scene: "figure", layout: { kind: "grid" } },
+    back: { id: "production-hero", seed: 6062, tone: WARM, scene: "arch", layout: { kind: "poster", ground: "red" } },
+  },
+  {
+    front: { id: "production-grid", seed: 7071, tone: SOFT, scene: "detail", layout: { kind: "grid" } },
+    back: { id: "colophon", seed: 7072, tone: PLATE, scene: "land", layout: { kind: "contact" } },
   },
 ];
 
@@ -175,8 +183,8 @@ export const CHAPTERS: Chapter[] = [
     tail: "VIDEO",
     intro: "Director / Photographer / Videographer based in Amsterdam.",
     blurb:
-      "Videographer at Wieden + Kennedy, freelance director and photographer. Four sections — directing, photography, videography and production.",
-    stats: ["Four sections", "Amsterdam", "Available worldwide"],
+      "Videographer at Wieden + Kennedy, freelance director and photographer. Six sections — directing, photography, videography, corporate, events & PR, and production.",
+    stats: ["Six sections", "Amsterdam", "Available worldwide"],
     cta: "Start here",
     href: "/work/directing",
   },
@@ -221,8 +229,34 @@ export const CHAPTERS: Chapter[] = [
   },
   {
     index: "04",
-    slug: "production",
+    slug: "corporate",
     kicker: "Section 04",
+    title: "CORPO",
+    tail: "RATE",
+    intro: "Brand, internal and recruitment films for companies.",
+    blurb:
+      "Films for companies — brand stories, internal communications, recruitment and product — shot and cut to the brief.",
+    stats: ["For companies", "Shoot · Edit", "Brand · Internal · Recruitment"],
+    cta: "View corporate",
+    href: "/work/corporate",
+  },
+  {
+    index: "05",
+    slug: "events",
+    kicker: "Section 05",
+    title: "EVENTS",
+    tail: " & PR",
+    intro: "Event recaps, launches and press content.",
+    blurb:
+      "Event recaps, launches, activations and press content — captured on the night and delivered while it still matters.",
+    stats: ["Recaps · Launches", "Same-week delivery", "Events · Activations · PR"],
+    cta: "View events & PR",
+    href: "/work/events",
+  },
+  {
+    index: "06",
+    slug: "production",
+    kicker: "Section 06",
     title: "PRODUC",
     tail: "TION",
     intro: "Agency and line producing.",

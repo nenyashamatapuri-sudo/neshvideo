@@ -9,12 +9,14 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-export type PortfolioCategory = 'directing' | 'photography' | 'videography' | 'production';
+export type PortfolioCategory = 'directing' | 'photography' | 'videography' | 'corporate' | 'events' | 'production';
 
 export const CATEGORIES: { value: PortfolioCategory; label: string }[] = [
   { value: 'directing', label: 'Directing' },
   { value: 'photography', label: 'Photography' },
   { value: 'videography', label: 'Videography' },
+  { value: 'corporate', label: 'Corporate' },
+  { value: 'events', label: 'Events & PR' },
   { value: 'production', label: 'Production' },
 ];
 
@@ -52,9 +54,4 @@ export interface PortfolioPiece {
   updated_at: string;
 }
 
-/** Pulls the numeric id out of any of Vimeo's URL shapes. */
-export function vimeoId(url: string | null | undefined): string | null {
-  if (!url) return null;
-  const match = url.match(/(?:vimeo\.com\/|video\/)(\d{6,})/);
-  return match ? match[1] : null;
-}
+export { filmSource, NESH_FILMS, posterOf, vimeoId, type FilmSource } from './film';
