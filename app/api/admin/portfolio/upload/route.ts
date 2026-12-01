@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     // keep reading `url`; `files` carries the whole batch.
     return NextResponse.json({ ...uploaded[0], files: uploaded });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = (err as { message?: string })?.message ?? String(err);
     console.error('Upload error:', message);
     return NextResponse.json({ error: message }, { status: 500 });
   }

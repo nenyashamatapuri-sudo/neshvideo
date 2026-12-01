@@ -43,7 +43,7 @@ export async function GET() {
 
     return NextResponse.json(data);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = (err as { message?: string })?.message ?? String(err);
     console.error('Portfolio fetch error:', message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(data, { status: 201 });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = (err as { message?: string })?.message ?? String(err);
     console.error('Portfolio create error:', message);
     return NextResponse.json({ error: message }, { status: 500 });
   }

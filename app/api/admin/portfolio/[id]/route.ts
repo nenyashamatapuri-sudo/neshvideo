@@ -26,7 +26,7 @@ export async function PUT(
 
     return NextResponse.json(data);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = (err as { message?: string })?.message ?? String(err);
     console.error('Portfolio update error:', message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
@@ -67,7 +67,7 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = (err as { message?: string })?.message ?? String(err);
     console.error('Portfolio delete error:', message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
