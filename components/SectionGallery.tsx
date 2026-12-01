@@ -8,9 +8,9 @@ import { RHYTHM } from "@/lib/rhythm";
 import { filmSource, posterOf, type FilmSource, type PortfolioPiece } from "@/lib/supabase";
 import FilmPlayer from "./FilmPlayer";
 
-/** One thing the viewer can look at: the film, or one of the stills. */
+/** One thing the viewer can look at: a film, or one of the stills. */
 type Slide =
-  | { kind: "film"; film: FilmSource; poster: string | null }
+  | { kind: "film"; film: FilmSource; poster: string | null; caption?: string }
   | { kind: "still"; url: string; caption?: string };
 
 /**
@@ -30,11 +30,13 @@ function slidesFor(piece: PortfolioPiece): Slide[] {
     ...(film
       ? ([{ kind: "film", film, poster: posterOf(piece) }] as Slide[])
       : []),
-    ...stills.map((s): Slide => ({
-      kind: "still",
-      url: s.url,
-      caption: s.caption,
-    })),
+    ...stills.map((s): Slide => {
+      // A video in the gallery is a film slide, its poster frame standing in until it plays.
+      const own = filmSource(s.film);
+      return own
+        ? { kind: "film", film: own, poster: s.url, caption: s.caption }
+        : { kind: "still", url: s.url, caption: s.caption };
+    }),
   ];
 }
 
@@ -211,7 +213,7 @@ export default function SectionGallery({
               ) : (
                 <span className="shot__blank" aria-hidden="true" />
               )}
-              {filmSource(p.vimeo_url) && (
+              {(filmSource(p.vimeo_url) || p.images.some((i) => i.film)) && (
                 <span className="shot__play" aria-hidden="true" />
               )}
               {p.images.length > 1 && (
@@ -392,9 +394,7 @@ export default function SectionGallery({
               onClick={(e) => e.stopPropagation()}
             >
               <span className="viewer__caption">
-                {current?.kind === "still"
-                  ? current.caption || ""
-                  : piece.description || ""}
+                {current?.caption || (current?.kind === "film" ? piece.description || "" : "")}
               </span>
               {slides.length > 1 && (
                 <span className="viewer__count">

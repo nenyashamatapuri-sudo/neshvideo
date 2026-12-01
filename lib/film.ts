@@ -24,11 +24,11 @@ export function filmSource(url: string | null | undefined): FilmSource | null {
   return { kind: 'nesh', slug: match[1], src: `${base}/watch`, poster: `${base}/poster` };
 }
 
-/** The tile picture: the uploaded thumbnail, or else the hosted film's poster frame. */
-export function posterOf(piece: Pick<PortfolioPiece, 'image_url' | 'vimeo_url'>): string | null {
+/** The tile picture: the uploaded thumbnail, else the hosted film's poster frame, else the gallery's first frame. */
+export function posterOf(piece: Pick<PortfolioPiece, 'image_url' | 'vimeo_url'> & { images?: PortfolioPiece['images'] }): string | null {
   if (piece.image_url) return piece.image_url;
   const film = filmSource(piece.vimeo_url);
-  return film?.kind === 'nesh' ? film.poster : null;
+  return film?.kind === 'nesh' ? film.poster : (piece.images?.[0]?.url ?? null);
 }
 
 /** Pulls the numeric id out of any of Vimeo's URL shapes. */

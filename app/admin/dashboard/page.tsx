@@ -174,21 +174,34 @@ export default function AdminDashboard() {
     }
   };
 
+  /** Stills go to the site's bucket; videos go to Nesh Video, one after another, each becoming a frame. */
   const onGallery = async (all: File[]) => {
     const files = all.filter((f) => f.type.startsWith('image/'));
-    if (!files.length) return;
+    const videos = all.filter(isVideo);
+    if (!files.length && !videos.length) return;
     setBusy(true);
     setError('');
+    setNotice('');
+    const add = (frames: GalleryImage[]) =>
+      setGallery((g) => [...g, ...frames.map((f, i) => ({ ...f, sort_order: g.length + i }))]);
     try {
-      const up = await upload(files);
-      setGallery((g) => [
-        ...g,
-        ...up.map((u, i) => ({ ...u, caption: '', sort_order: g.length + i })),
-      ]);
+      if (files.length) add((await upload(files)).map((u) => ({ ...u, caption: '', sort_order: 0 })));
+      for (const [n, file] of videos.entries()) {
+        const name = form.title.trim() ? `${form.title.trim()} · ${titleOf(file)}` : titleOf(file);
+        const of = videos.length > 1 ? `Video ${n + 1} of ${videos.length}: ` : '';
+        const link = await hostVideo(file, name, filmKind(form.category), (step, share) => setVideo({ step: of + step, share }));
+        add([{ url: (filmSource(link) as { poster: string }).poster, film: link, caption: '', sort_order: 0 }]);
+      }
+      if (videos.length) {
+        loadLibrary();
+        setNotice(`${videos.length === 1 ? 'The video is' : `All ${videos.length} videos are`} uploaded. Press ${editingId ? 'Update' : 'Create'} to put ${videos.length === 1 ? 'it' : 'them'} on the site.`);
+      }
     } catch (err) {
+      if (err instanceof SignedOut) setStudioOut(true);
       setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
       setBusy(false);
+      setVideo(null);
     }
   };
 
@@ -423,14 +436,8 @@ export default function AdminDashboard() {
               <div style={{ marginBottom: '1.25rem', padding: '1.1rem', border: `1px solid ${C.rule}`, borderRadius: 6 }}>
                 <label style={label}>Film</label>
                 {video ? (
-                  <div style={{ padding: '1.4rem', border: `2px dashed ${C.gold}`, borderRadius: 6, textAlign: 'center', fontSize: 13, color: C.gold }}>
-                    {video.step}{video.share !== undefined && ` ${Math.floor(video.share * 100)}%`}
-                    <div style={{ height: 4, marginTop: '0.8rem', backgroundColor: C.rule, borderRadius: 2, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${(video.share ?? 0) * 100}%`, backgroundColor: C.gold, transition: 'width 0.3s' }} />
-                    </div>
-                    <p style={{ color: C.dim, margin: '0.6rem 0 0', fontSize: 12 }}>Keep this tab open until it finishes.</p>
-                  </div>
-                ) : studioOut ? (
+                  <Progress video={video} />
+) : studioOut ? (
                   <div style={{ padding: '1.4rem', border: `2px dashed ${C.rule}`, borderRadius: 6, textAlign: 'center', fontSize: 13, color: C.dim }}>
                     To drop videos here, sign in to your video studio once in this browser.{' '}
                     <a href={`${NESH_FILMS}/studio`} target="_blank" rel="noreferrer" style={{ color: C.gold }}>Open the studio</a>
@@ -486,19 +493,27 @@ export default function AdminDashboard() {
 
               {/* ---- gallery ---- */}
               <div style={{ marginBottom: '1.5rem', padding: '1.1rem', border: `1px solid ${C.rule}`, borderRadius: 6 }}>
-                <label style={label}>Gallery — stills people scroll through ({gallery.length})</label>
+                <label style={label}>Gallery — stills and videos people scroll through ({gallery.length})</label>
                 <div style={{ marginBottom: gallery.length ? '1rem' : 0 }}>
-                  <Drop accept="image/*" multiple disabled={busy} onFiles={onGallery}>
-                    <b style={{ color: C.paper }}>Drop stills here</b>, as many as you like, or click to choose
-                  </Drop>
+                  {video && !studioOut ? (
+                    <Progress video={video} />
+                  ) : (
+                    <Drop accept="image/*,video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" multiple disabled={busy} onFiles={onGallery}>
+                      <b style={{ color: C.paper }}>Drop stills or videos here</b>, as many as you like, or click to choose.
+                      <br />For a campaign with several films, drop them all at once.
+                    </Drop>
+                  )}
                 </div>
 
                 {gallery.length > 0 && (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '0.75rem' }}>
                     {gallery.map((img, i) => (
                       <div key={img.url} style={{ border: `1px solid ${C.rule}`, borderRadius: 4, padding: '0.5rem' }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={img.url} alt="" style={{ width: '100%', height: 90, objectFit: 'cover', borderRadius: 2, display: 'block' }} />
+                        <div style={{ position: 'relative' }}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={img.url} alt="" style={{ width: '100%', height: 90, objectFit: 'cover', borderRadius: 2, display: 'block' }} />
+                          {img.film && <span style={{ position: 'absolute', top: 4, left: 4 }}><Tag color={C.gold}>▶ Video</Tag></span>}
+                        </div>
                         <input
                           style={{ ...field, padding: '0.35rem', fontSize: 12, margin: '0.5rem 0' }}
                           value={img.caption ?? ''}
@@ -571,6 +586,19 @@ export default function AdminDashboard() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** How far a video upload has got. */
+function Progress({ video }: { video: { step: string; share?: number } }) {
+  return (
+    <div style={{ padding: '1.4rem', border: `2px dashed ${C.gold}`, borderRadius: 6, textAlign: 'center', fontSize: 13, color: C.gold }}>
+      {video.step}{video.share !== undefined && ` ${Math.floor(video.share * 100)}%`}
+      <div style={{ height: 4, marginTop: '0.8rem', backgroundColor: C.rule, borderRadius: 2, overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${(video.share ?? 0) * 100}%`, backgroundColor: C.gold, transition: 'width 0.3s' }} />
+      </div>
+      <p style={{ color: C.dim, margin: '0.6rem 0 0', fontSize: 12 }}>Keep this tab open until it finishes.</p>
     </div>
   );
 }

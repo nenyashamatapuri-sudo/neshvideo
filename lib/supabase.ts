@@ -20,9 +20,15 @@ export const CATEGORIES: { value: PortfolioCategory; label: string }[] = [
   { value: 'production', label: 'Production' },
 ];
 
-/** One still in a piece's gallery. Ordered by `sort_order`, low to high. */
+/**
+ * One frame in a piece's gallery: a still, or a video hosted by Nesh Video, so
+ * a campaign of several films can live in one piece. Ordered by `sort_order`.
+ */
 export interface GalleryImage {
+  /** The still, or the video's poster frame. */
   url: string;
+  /** A gallery.neshvideo.com/films/… link when this frame is a video. */
+  film?: string;
   /** Stored so the CMS can delete the object when the image is removed. */
   storage_path?: string;
   caption?: string;
