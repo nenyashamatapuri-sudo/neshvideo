@@ -10,6 +10,7 @@ import {
   type PortfolioCategory,
   type PortfolioPiece,
 } from '@/lib/supabase';
+import { hostVideo, isVideo, signedIn, SignedOut } from '@/lib/nesh-upload';
 
 const EMPTY = {
   title: '',
@@ -26,6 +27,9 @@ const EMPTY = {
 };
 
 const FILM_LABELS: Record<string, string> = { music: 'Music video', corporate: 'Corporate', events: 'Events & PR', other: 'Website' };
+/** The kind of work a dropped video is filed under in the studio, from the section it is for. */
+const filmKind = (c: PortfolioCategory) => (c === 'corporate' || c === 'events' ? c : 'other');
+const titleOf = (f: File) => f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
 
 const C = {
   ink: '#0c0a0a',
@@ -83,11 +87,22 @@ export default function AdminDashboard() {
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
   // Videos hosted by Nesh Video, offered in place of pasting a Vimeo link.
   const [library, setLibrary] = useState<{ slug: string; title: string; artist: string; category: string }[]>([]);
-  useEffect(() => {
+  const loadLibrary = useCallback(() => {
     fetch(`${NESH_FILMS}/api/films?all`)
       .then((r) => r.json())
       .then((d) => setLibrary(Array.isArray(d.films) ? d.films : []), () => {});
   }, []);
+  useEffect(loadLibrary, [loadLibrary]);
+  // A dropped video's progress, and whether the studio still needs a sign-in in this browser.
+  const [video, setVideo] = useState<{ step: string; share?: number } | null>(null);
+  const [studioOut, setStudioOut] = useState(false);
+  useEffect(() => {
+    if (!showForm) return;
+    const check = () => void signedIn().then((ok) => setStudioOut(!ok));
+    check();
+    window.addEventListener('focus', check);
+    return () => window.removeEventListener('focus', check);
+  }, [showForm]);
 
   /** Reads the catalogue. Deliberately free of state, so both the mount effect
    *  and the after-save refresh can use it without ordering surprises. */
@@ -144,8 +159,9 @@ export default function AdminDashboard() {
     return data.files as { url: string; storage_path: string }[];
   };
 
-  const onThumb = async (files: FileList | null) => {
-    if (!files?.length) return;
+  const onThumb = async (all: File[]) => {
+    const files = all.filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
     setBusy(true);
     setError('');
     try {
@@ -158,12 +174,13 @@ export default function AdminDashboard() {
     }
   };
 
-  const onGallery = async (files: FileList | null) => {
-    if (!files?.length) return;
+  const onGallery = async (all: File[]) => {
+    const files = all.filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
     setBusy(true);
     setError('');
     try {
-      const up = await upload(Array.from(files));
+      const up = await upload(files);
       setGallery((g) => [
         ...g,
         ...up.map((u, i) => ({ ...u, caption: '', sort_order: g.length + i })),
@@ -172,6 +189,31 @@ export default function AdminDashboard() {
       setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** Hosts a dropped video on Nesh Video and links it to the piece being edited. */
+  const onVideo = async (files: File[], title: string, category: PortfolioCategory) => {
+    const file = files.find(isVideo);
+    if (!file) {
+      setError('That isn’t a video. Drop an MP4, MOV or WebM.');
+      return;
+    }
+    const name = title.trim() || titleOf(file);
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const link = await hostVideo(file, name, filmKind(category), (step, share) => setVideo({ step, share }));
+      setForm((f) => ({ ...f, title: f.title || name, vimeo_url: link }));
+      loadLibrary();
+      setNotice(`“${name}” is uploaded. Press ${editingId ? 'Update' : 'Create'} to put it on the site.`);
+    } catch (err) {
+      if (err instanceof SignedOut) setStudioOut(true);
+      setError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setBusy(false);
+      setVideo(null);
     }
   };
 
@@ -251,22 +293,33 @@ export default function AdminDashboard() {
     setGallery([]);
   };
 
-  const startNew = () => {
+  const startNew = (title = '') => {
     setEditingId(null);
-    setForm({ ...EMPTY, category: tab, sort_order: pieces.filter((p) => p.category === tab).length });
+    setForm({ ...EMPTY, title, category: tab, sort_order: pieces.filter((p) => p.category === tab).length });
     setGallery([]);
     setShowForm(true);
+  };
+
+  /** A video dropped anywhere on the dashboard starts a new piece in the open section. */
+  const onPageDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = Array.from(e.dataTransfer.files).find(isVideo);
+    if (!file || showForm || busy) return;
+    startNew(titleOf(file));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    void onVideo([file], titleOf(file), tab);
   };
 
   const inTab = pieces.filter((p) => p.category === tab);
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: C.ink, color: C.paper, fontFamily: 'system-ui, sans-serif', padding: '2rem' }}>
+    <div onDragOver={(e) => e.preventDefault()} onDrop={onPageDrop}
+      style={{ minHeight: '100vh', backgroundColor: C.ink, color: C.paper, fontFamily: 'system-ui, sans-serif', padding: '2rem' }}>
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', paddingBottom: '1.5rem', borderBottom: `1px solid ${C.rule}` }}>
           <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0 }}>Portfolio Manager</h1>
           <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <button onClick={startNew} style={button(true)}>+ Add Piece</button>
+            <button onClick={() => startNew()} style={button(true)}>+ Add Piece</button>
             <button
               onClick={() => {
                 document.cookie = 'admin_token=; path=/; max-age=0';
@@ -367,20 +420,48 @@ export default function AdminDashboard() {
                   onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </div>
 
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label style={label}>Film — from your Nesh Video library, or a Vimeo link</label>
-                <select style={{ ...field, marginBottom: '0.5rem' }}
-                  value={filmSource(form.vimeo_url)?.kind === 'nesh' ? (filmSource(form.vimeo_url) as { slug: string }).slug : ''}
-                  onChange={(e) => setForm({ ...form, vimeo_url: e.target.value ? `${NESH_FILMS}/films/${e.target.value}` : '' })}>
-                  <option value="">{library.length ? 'Choose a video you have uploaded…' : 'No hosted videos yet'}</option>
-                  {library.map((f) => (
-                    <option key={f.slug} value={f.slug}>{[f.artist, f.title].filter(Boolean).join(' — ')} · {FILM_LABELS[f.category] ?? 'Video'}</option>
-                  ))}
-                </select>
-                <input style={field} value={form.vimeo_url} placeholder="…or paste a link: gallery.neshvideo.com/films/… or vimeo.com/…"
-                  onChange={(e) => setForm({ ...form, vimeo_url: e.target.value })} />
+              <div style={{ marginBottom: '1.25rem', padding: '1.1rem', border: `1px solid ${C.rule}`, borderRadius: 6 }}>
+                <label style={label}>Film</label>
+                {video ? (
+                  <div style={{ padding: '1.4rem', border: `2px dashed ${C.gold}`, borderRadius: 6, textAlign: 'center', fontSize: 13, color: C.gold }}>
+                    {video.step}{video.share !== undefined && ` ${Math.floor(video.share * 100)}%`}
+                    <div style={{ height: 4, marginTop: '0.8rem', backgroundColor: C.rule, borderRadius: 2, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: `${(video.share ?? 0) * 100}%`, backgroundColor: C.gold, transition: 'width 0.3s' }} />
+                    </div>
+                    <p style={{ color: C.dim, margin: '0.6rem 0 0', fontSize: 12 }}>Keep this tab open until it finishes.</p>
+                  </div>
+                ) : studioOut ? (
+                  <div style={{ padding: '1.4rem', border: `2px dashed ${C.rule}`, borderRadius: 6, textAlign: 'center', fontSize: 13, color: C.dim }}>
+                    To drop videos here, sign in to your video studio once in this browser.{' '}
+                    <a href={`${NESH_FILMS}/studio`} target="_blank" rel="noreferrer" style={{ color: C.gold }}>Open the studio</a>
+                    , sign in, then come back to this tab.
+                  </div>
+                ) : (
+                  <Drop accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" disabled={busy}
+                    onFiles={(files) => onVideo(files, form.title, form.category)}>
+                    <b style={{ color: C.paper }}>{filmSource(form.vimeo_url) ? 'Drop a new video to replace this one' : 'Drop the video here'}</b>
+                    <br />or click to choose a file. MP4, MOV or WebM; an H.264 MP4 plays everywhere.
+                  </Drop>
+                )}
+                {form.vimeo_url && filmSource(form.vimeo_url)?.kind === 'nesh' && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={(filmSource(form.vimeo_url) as { poster: string }).poster} alt=""
+                    style={{ display: 'block', height: 90, marginTop: '0.75rem', borderRadius: 4, border: `1px solid ${C.rule}` }} />
+                )}
+                <details style={{ marginTop: '0.75rem' }}>
+                  <summary style={{ color: C.dim, fontSize: 12, cursor: 'pointer' }}>Or use a video you already uploaded, or a Vimeo link</summary>
+                  <select style={{ ...field, margin: '0.6rem 0 0.5rem' }}
+                    value={filmSource(form.vimeo_url)?.kind === 'nesh' ? (filmSource(form.vimeo_url) as { slug: string }).slug : ''}
+                    onChange={(e) => setForm({ ...form, vimeo_url: e.target.value ? `${NESH_FILMS}/films/${e.target.value}` : '' })}>
+                    <option value="">{library.length ? 'Choose a video you have uploaded…' : 'No hosted videos yet'}</option>
+                    {library.map((f) => (
+                      <option key={f.slug} value={f.slug}>{[f.artist, f.title].filter(Boolean).join(' — ')} · {FILM_LABELS[f.category] ?? 'Video'}</option>
+                    ))}
+                  </select>
+                  <input style={field} value={form.vimeo_url} placeholder="…or paste a link: gallery.neshvideo.com/films/… or vimeo.com/…"
+                    onChange={(e) => setForm({ ...form, vimeo_url: e.target.value })} />
+                </details>
                 <p style={{ color: C.dim, fontSize: 12, margin: '0.5rem 0 0' }}>
-                  Upload videos in the studio at gallery.neshvideo.com/studio, under Videos, and publish them. They appear in this list.
                   With no thumbnail below, the video&apos;s poster frame is used as the tile.
                 </p>
               </div>
@@ -394,8 +475,9 @@ export default function AdminDashboard() {
                     <img src={form.image_url} alt="" style={{ width: 110, height: 110, objectFit: 'cover', borderRadius: 4, border: `1px solid ${C.rule}` }} />
                   )}
                   <div style={{ flex: 1, display: 'grid', gap: '0.6rem' }}>
-                    <input style={field} type="file" accept="image/*" disabled={busy}
-                      onChange={(e) => onThumb(e.target.files)} />
+                    <Drop accept="image/*" disabled={busy} onFiles={onThumb}>
+                      <b style={{ color: C.paper }}>Drop an image</b> or click to choose
+                    </Drop>
                     <input style={field} value={form.image_url} placeholder="…or paste an image URL"
                       onChange={(e) => setForm({ ...form, image_url: e.target.value, storage_path: '' })} />
                   </div>
@@ -405,8 +487,11 @@ export default function AdminDashboard() {
               {/* ---- gallery ---- */}
               <div style={{ marginBottom: '1.5rem', padding: '1.1rem', border: `1px solid ${C.rule}`, borderRadius: 6 }}>
                 <label style={label}>Gallery — stills people scroll through ({gallery.length})</label>
-                <input style={{ ...field, marginBottom: gallery.length ? '1rem' : 0 }} type="file" accept="image/*" multiple disabled={busy}
-                  onChange={(e) => onGallery(e.target.files)} />
+                <div style={{ marginBottom: gallery.length ? '1rem' : 0 }}>
+                  <Drop accept="image/*" multiple disabled={busy} onFiles={onGallery}>
+                    <b style={{ color: C.paper }}>Drop stills here</b>, as many as you like, or click to choose
+                  </Drop>
+                </div>
 
                 {gallery.length > 0 && (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '0.75rem' }}>
@@ -454,7 +539,7 @@ export default function AdminDashboard() {
           <p style={{ textAlign: 'center', color: C.dim }}>Loading…</p>
         ) : inTab.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '3rem', color: C.dim, backgroundColor: C.panel, border: `1px solid ${C.rule}`, borderRadius: 8 }}>
-            Nothing in {CATEGORIES.find((c) => c.value === tab)?.label} yet.
+            Nothing in {CATEGORIES.find((c) => c.value === tab)?.label} yet. Drop a video anywhere on this page to add one.
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.25rem' }}>
@@ -487,6 +572,46 @@ export default function AdminDashboard() {
         )}
       </div>
     </div>
+  );
+}
+
+/** A box to drop files on, which also opens the file picker when clicked. */
+function Drop({ accept, multiple, disabled, onFiles, children }: {
+  accept: string; multiple?: boolean; disabled?: boolean; onFiles: (files: File[]) => void; children: React.ReactNode;
+}) {
+  const [over, setOver] = useState(false);
+  return (
+    <label
+      onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(false);
+        if (!disabled) onFiles(Array.from(e.dataTransfer.files));
+      }}
+      style={{
+        display: 'block',
+        padding: '1.4rem',
+        border: `2px dashed ${over ? C.gold : C.rule}`,
+        borderRadius: 6,
+        backgroundColor: over ? 'rgba(233,167,51,0.08)' : C.ink,
+        color: C.dim,
+        fontSize: 13,
+        lineHeight: 1.6,
+        textAlign: 'center',
+        cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? 0.6 : 1,
+      }}
+    >
+      {children}
+      <input type="file" hidden accept={accept} multiple={multiple} disabled={disabled}
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          if (files.length) onFiles(files);
+        }} />
+    </label>
   );
 }
 
