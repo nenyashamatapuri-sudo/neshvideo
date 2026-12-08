@@ -1626,6 +1626,11 @@ stroke='%23e9a733' stroke-width='2.4' stroke-linecap='square'/></svg>");
   text-transform: uppercase;
 }
 
+/* The still was shot on film rather than digital — worth saying, not shouting. */
+.piece__medium {
+  color: var(--gold);
+}
+
 /* -------------------------------------------------------------- credits -- */
 
 .piece__credits {

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { RHYTHM } from "@/lib/rhythm";
+import { FEATURED_BEAT, RHYTHM } from "@/lib/rhythm";
 import { filmSource, posterOf, type FilmSource, type PortfolioPiece } from "@/lib/supabase";
 import FilmPlayer from "./FilmPlayer";
 
@@ -193,7 +193,7 @@ export default function SectionGallery({
     <>
       <ul className="gallery__grid">
         {pieces.map((p, i) => {
-          const beat = RHYTHM[i % RHYTHM.length];
+          const beat = p.featured ? FEATURED_BEAT : RHYTHM[i % RHYTHM.length];
           const style = {
             "--span": beat.span,
             "--drop": beat.drop,

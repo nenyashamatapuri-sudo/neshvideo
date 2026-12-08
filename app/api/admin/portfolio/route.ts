@@ -28,6 +28,7 @@ export function clean(body: Record<string, unknown>) {
     images: Array.isArray(body.images) ? body.images : [],
     coming_soon: Boolean(body.coming_soon),
     sort_order: Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : 0,
+    featured: Boolean(body.featured),
   };
 }
 

@@ -16,6 +16,9 @@ export interface Beat {
   aspect: string;
 }
 
+/** A piece marked "featured" in the CMS gets this instead of its turn in the rhythm. */
+export const FEATURED_BEAT: Beat = { span: 6, drop: "0", aspect: "3 / 2" };
+
 export const RHYTHM: Beat[] = [
   { span: 3, drop: "0", aspect: "3 / 4" },
   { span: 2, drop: "5rem", aspect: "4 / 3" },

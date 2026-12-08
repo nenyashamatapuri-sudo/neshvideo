@@ -136,8 +136,12 @@ export default function PieceViewer({ piece }: { piece: PortfolioPiece }) {
                   priority={i === 0 && !film}
                 />
               </button>
-              {still.caption && (
-                <p className="piece__caption">{still.caption}</p>
+              {(still.caption || still.medium === "film") && (
+                <p className="piece__caption">
+                  {still.medium === "film" && <span className="piece__medium">Shot on film</span>}
+                  {still.medium === "film" && still.caption ? " · " : ""}
+                  {still.caption}
+                </p>
               )}
             </li>
             );

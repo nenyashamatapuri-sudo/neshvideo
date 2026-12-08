@@ -24,6 +24,8 @@ export const CATEGORIES: { value: PortfolioCategory; label: string }[] = [
  * One frame in a piece's gallery: a still, or a video hosted by Nesh Video, so
  * a campaign of several films can live in one piece. Ordered by `sort_order`.
  */
+export type Medium = 'film' | 'digital';
+
 export interface GalleryImage {
   /** The still, or the video's poster frame. */
   url: string;
@@ -32,6 +34,8 @@ export interface GalleryImage {
   /** Stored so the CMS can delete the object when the image is removed. */
   storage_path?: string;
   caption?: string;
+  /** What it was shot on, when that's worth saying. Set by bulk-selecting stills in the CMS. */
+  medium?: Medium;
   sort_order: number;
 }
 
@@ -56,6 +60,8 @@ export interface PortfolioPiece {
   coming_soon: boolean;
   /** Ascending, so the gallery order is the director's, not the database's. */
   sort_order: number;
+  /** Given a bigger tile on the section page, instead of the usual rhythm. */
+  featured: boolean;
   created_at: string;
   updated_at: string;
 }

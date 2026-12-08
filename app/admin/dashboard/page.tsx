@@ -24,6 +24,7 @@ const EMPTY = {
   storage_path: '',
   coming_soon: false,
   sort_order: 0,
+  featured: false,
 };
 
 const FILM_LABELS: Record<string, string> = { music: 'Music video', corporate: 'Corporate', events: 'Events & PR', other: 'Website' };
@@ -85,6 +86,8 @@ export default function AdminDashboard() {
   const [tab, setTab] = useState<PortfolioCategory>('directing');
   const [form, setForm] = useState(EMPTY);
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
+  // Which gallery tiles are checked, for the bulk film/digital tagging below.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   // Videos hosted by Nesh Video, offered in place of pasting a Vimeo link.
   const [library, setLibrary] = useState<{ slug: string; title: string; artist: string; category: string }[]>([]);
   const loadLibrary = useCallback(() => {
@@ -238,6 +241,45 @@ export default function AdminDashboard() {
     setGallery(next.map((img, i) => ({ ...img, sort_order: i })));
   };
 
+  const toggleSelected = (url: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(url)) next.delete(url);
+      else next.add(url);
+      return next;
+    });
+
+  const tagSelected = (medium: GalleryImage['medium']) => {
+    setGallery(gallery.map((img) => (selected.has(img.url) ? { ...img, medium } : img)));
+    setSelected(new Set());
+  };
+
+  /** Which folder comes first: swaps this piece's place with its neighbour's. */
+  const movePiece = async (piece: PortfolioPiece, by: -1 | 1) => {
+    const list = pieces.filter((p) => p.category === piece.category);
+    const at = list.findIndex((p) => p.id === piece.id);
+    const other = list[at + by];
+    if (!other) return;
+
+    const put = (p: PortfolioPiece, sort_order: number) =>
+      fetch(`/api/admin/portfolio/${p.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...p, sort_order }),
+      });
+
+    setBusy(true);
+    setError('');
+    try {
+      await Promise.all([put(piece, other.sort_order), put(other, piece.sort_order)]);
+      await fetchPieces();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reorder');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -281,8 +323,10 @@ export default function AdminDashboard() {
       storage_path: piece.storage_path ?? '',
       coming_soon: piece.coming_soon ?? false,
       sort_order: piece.sort_order ?? 0,
+      featured: piece.featured ?? false,
     });
     setGallery(Array.isArray(piece.images) ? piece.images : []);
+    setSelected(new Set());
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -304,12 +348,14 @@ export default function AdminDashboard() {
     setEditingId(null);
     setForm({ ...EMPTY, category: tab });
     setGallery([]);
+    setSelected(new Set());
   };
 
   const startNew = (title = '') => {
     setEditingId(null);
     setForm({ ...EMPTY, title, category: tab, sort_order: pieces.filter((p) => p.category === tab).length });
     setGallery([]);
+    setSelected(new Set());
     setShowForm(true);
   };
 
@@ -506,38 +552,76 @@ export default function AdminDashboard() {
                 </div>
 
                 {gallery.length > 0 && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '0.75rem' }}>
-                    {gallery.map((img, i) => (
-                      <div key={img.url} style={{ border: `1px solid ${C.rule}`, borderRadius: 4, padding: '0.5rem' }}>
-                        <div style={{ position: 'relative' }}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={img.url} alt="" style={{ width: '100%', height: 90, objectFit: 'cover', borderRadius: 2, display: 'block' }} />
-                          {img.film && <span style={{ position: 'absolute', top: 4, left: 4 }}><Tag color={C.gold}>▶ Video</Tag></span>}
+                  <>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+                      <span style={{ color: C.dim, fontSize: 12 }}>
+                        {selected.size ? `${selected.size} selected` : 'Select stills to tag what they were shot on'}
+                      </span>
+                      {selected.size > 0 && (
+                        <>
+                          <button type="button" onClick={() => tagSelected('film')}
+                            style={{ ...button(), padding: '0.3rem 0.7rem', fontSize: 11, color: C.gold, borderColor: C.gold }}>
+                            Mark as Film
+                          </button>
+                          <button type="button" onClick={() => tagSelected('digital')}
+                            style={{ ...button(), padding: '0.3rem 0.7rem', fontSize: 11 }}>
+                            Mark as Digital
+                          </button>
+                          <button type="button" onClick={() => tagSelected(undefined)}
+                            style={{ ...button(), padding: '0.3rem 0.7rem', fontSize: 11, color: C.dim }}>
+                            Clear tag
+                          </button>
+                          <button type="button" onClick={() => setSelected(new Set())}
+                            style={{ ...button(), padding: '0.3rem 0.7rem', fontSize: 11, color: C.dim }}>
+                            Deselect all
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '0.75rem' }}>
+                      {gallery.map((img, i) => (
+                        <div key={img.url} style={{ border: `1px solid ${selected.has(img.url) ? C.gold : C.rule}`, borderRadius: 4, padding: '0.5rem' }}>
+                          <label style={{ position: 'relative', display: 'block', cursor: 'pointer' }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={img.url} alt="" style={{ width: '100%', height: 90, objectFit: 'cover', borderRadius: 2, display: 'block' }} />
+                            <input type="checkbox" checked={selected.has(img.url)} onChange={() => toggleSelected(img.url)}
+                              style={{ position: 'absolute', top: 6, right: 6, width: 16, height: 16 }} />
+                            <span style={{ position: 'absolute', bottom: 4, left: 4, display: 'flex', gap: 4 }}>
+                              {img.film && <Tag color={C.gold}>▶ Video</Tag>}
+                              {img.medium && <Tag color={img.medium === 'film' ? C.gold : C.dim}>{img.medium === 'film' ? 'Film' : 'Digital'}</Tag>}
+                            </span>
+                          </label>
+                          <input
+                            style={{ ...field, padding: '0.35rem', fontSize: 12, margin: '0.5rem 0' }}
+                            value={img.caption ?? ''}
+                            placeholder="Caption"
+                            onChange={(e) =>
+                              setGallery(gallery.map((g, n) => (n === i ? { ...g, caption: e.target.value } : g)))
+                            }
+                          />
+                          <div style={{ display: 'flex', gap: '0.25rem' }}>
+                            <button type="button" onClick={() => moveImage(i, i - 1)} style={{ ...button(), flex: 1, padding: '0.3rem', fontSize: 11 }}>←</button>
+                            <button type="button" onClick={() => moveImage(i, i + 1)} style={{ ...button(), flex: 1, padding: '0.3rem', fontSize: 11 }}>→</button>
+                            <button type="button" onClick={() => setGallery(gallery.filter((_, n) => n !== i))}
+                              style={{ ...button(), flex: 1, padding: '0.3rem', fontSize: 11, color: C.red, borderColor: C.red }}>×</button>
+                          </div>
                         </div>
-                        <input
-                          style={{ ...field, padding: '0.35rem', fontSize: 12, margin: '0.5rem 0' }}
-                          value={img.caption ?? ''}
-                          placeholder="Caption"
-                          onChange={(e) =>
-                            setGallery(gallery.map((g, n) => (n === i ? { ...g, caption: e.target.value } : g)))
-                          }
-                        />
-                        <div style={{ display: 'flex', gap: '0.25rem' }}>
-                          <button type="button" onClick={() => moveImage(i, i - 1)} style={{ ...button(), flex: 1, padding: '0.3rem', fontSize: 11 }}>←</button>
-                          <button type="button" onClick={() => moveImage(i, i + 1)} style={{ ...button(), flex: 1, padding: '0.3rem', fontSize: 11 }}>→</button>
-                          <button type="button" onClick={() => setGallery(gallery.filter((_, n) => n !== i))}
-                            style={{ ...button(), flex: 1, padding: '0.3rem', fontSize: 11, color: C.red, borderColor: C.red }}>×</button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  </>
                 )}
               </div>
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.5rem', color: C.dim, fontSize: 13, cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.9rem', color: C.dim, fontSize: 13, cursor: 'pointer' }}>
                 <input type="checkbox" checked={form.coming_soon}
                   onChange={(e) => setForm({ ...form, coming_soon: e.target.checked })} />
                 Coming soon — show the title but do not open it
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.5rem', color: C.dim, fontSize: 13, cursor: 'pointer' }}>
+                <input type="checkbox" checked={form.featured}
+                  onChange={(e) => setForm({ ...form, featured: e.target.checked })} />
+                Feature this piece — a bigger tile on the section page
               </label>
 
               <div style={{ display: 'flex', gap: '0.75rem' }}>
@@ -558,17 +642,24 @@ export default function AdminDashboard() {
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.25rem' }}>
-            {inTab.map((piece) => (
-              <div key={piece.id} style={{ backgroundColor: C.panel, border: `1px solid ${C.rule}`, borderRadius: 8, overflow: 'hidden' }}>
+            {inTab.map((piece, i) => (
+              <div key={piece.id} style={{ backgroundColor: C.panel, border: `1px solid ${piece.featured ? C.gold : C.rule}`, borderRadius: 8, overflow: 'hidden' }}>
                 <div style={{ position: 'relative', height: 160, backgroundColor: C.ink }}>
                   {piece.image_url && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={piece.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                   )}
                   <div style={{ position: 'absolute', top: 8, right: 8, display: 'flex', gap: 6 }}>
+                    {piece.featured && <Tag color={C.gold}>★ Featured</Tag>}
                     {piece.vimeo_url && <Tag color={C.gold}>Film</Tag>}
                     {piece.images?.length > 0 && <Tag color={C.dim}>{piece.images.length} stills</Tag>}
                     {piece.coming_soon && <Tag color={C.red}>Soon</Tag>}
+                  </div>
+                  <div style={{ position: 'absolute', top: 8, left: 8, display: 'flex', gap: 4 }}>
+                    <button onClick={() => movePiece(piece, -1)} disabled={busy || i === 0}
+                      style={{ ...button(), padding: '0.2rem 0.5rem', fontSize: 12, opacity: i === 0 ? 0.3 : 1 }} aria-label="Move earlier">↑</button>
+                    <button onClick={() => movePiece(piece, 1)} disabled={busy || i === inTab.length - 1}
+                      style={{ ...button(), padding: '0.2rem 0.5rem', fontSize: 12, opacity: i === inTab.length - 1 ? 0.3 : 1 }} aria-label="Move later">↓</button>
                   </div>
                 </div>
                 <div style={{ padding: '1rem' }}>
